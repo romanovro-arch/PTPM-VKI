@@ -1,10 +1,8 @@
-from typing import Any, Dict, List, Optional
 from urllib.parse import urlsplit, urlunsplit
+from typing import Any, Dict, List, Optional
+from src.database import DatabaseRepository
 from bs4 import BeautifulSoup
 import requests
-
-from src.database import DatabaseRepository
-
 
 class ForumParser:
     DEFAULT_USER_AGENT = (

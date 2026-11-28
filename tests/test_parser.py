@@ -1,15 +1,12 @@
-import unittest
-from pathlib import Path
 from unittest.mock import MagicMock, patch
-
-import requests
-
 from src.database import DatabaseRepository
 from src.parser import ForumParser
+from pathlib import Path
+import unittest
+import requests
 
 
 class TestForumParser(unittest.TestCase):
-
     @classmethod
     def setUpClass(cls):
         fixtures_dir = Path(__file__).resolve().parent / "fixtures"

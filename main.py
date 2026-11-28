@@ -1,17 +1,9 @@
-import os
-import sys
-from pathlib import Path
-
-if sys.platform == "win32":
-    try:
-        sys.stdout.reconfigure(encoding="utf-8")
-    except Exception:
-        pass
-
-import requests
 from src.database import DatabaseRepository
 from src.parser import ForumParser
-
+from pathlib import Path
+import requests
+import sys
+import os
 
 def run_demo():
     print("=" * 75)

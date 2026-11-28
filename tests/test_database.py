@@ -1,9 +1,8 @@
-import unittest
 from src.database import DatabaseRepository
+import unittest
 
 
 class TestDatabaseRepository(unittest.TestCase):
-
     def setUp(self):
         self.repo = DatabaseRepository(":memory:")
 

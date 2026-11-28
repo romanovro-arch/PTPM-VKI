@@ -1,6 +1,5 @@
-import sqlite3
 from typing import Any, Dict, List, Optional
-
+import sqlite3
 
 class DatabaseRepository:
     def __init__(self, db_path: str = "comments.db"):
