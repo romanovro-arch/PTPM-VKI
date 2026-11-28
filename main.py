@@ -49,8 +49,11 @@ def run_demo():
 
     print("\n" + "-" * 75)
     print("[ЭТАП 2: Онлайн-сбор реальных данных с Habr]")
-    target_url = sys.argv[1] if len(sys.argv) > 1 else "https://habr.com/ru/articles/1103460/comments/"
-    print(f"  Целевой URL: {target_url}")
+    target_url = sys.argv[1] if len(sys.argv) > 1 else "https://habr.com/ru/articles/1104958/"
+    resolved_url = parser.normalize_url(target_url)
+    print(f"  Исходный URL: {target_url}")
+    if resolved_url != target_url:
+        print(f"  URL комментариев: {resolved_url}")
 
     try:
         print("  Отправка HTTP-запроса с заголовком User-Agent...")

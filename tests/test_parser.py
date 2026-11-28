@@ -1,4 +1,3 @@
-import os
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -18,6 +17,10 @@ class TestForumParser(unittest.TestCase):
         with open(cls.fixture_path, "r", encoding="utf-8") as f:
             cls.fixture_html = f.read()
 
+        cls.habr_fixture_path = fixtures_dir / "habr_comments_mock.html"
+        with open(cls.habr_fixture_path, "r", encoding="utf-8") as f:
+            cls.habr_fixture_html = f.read()
+
     def setUp(self):
         self.parser = ForumParser()
 
@@ -29,6 +32,32 @@ class TestForumParser(unittest.TestCase):
         custom_ua = "MyTestBot/1.0"
         custom_parser = ForumParser(user_agent=custom_ua)
         self.assertEqual(custom_parser.headers["User-Agent"], custom_ua)
+
+    def test_normalize_url_for_habr_and_external_urls(self):
+        self.assertEqual(
+            self.parser.normalize_url("https://habr.com/ru/articles/1104958/"),
+            "https://habr.com/ru/articles/1104958/comments/"
+        )
+        self.assertEqual(
+            self.parser.normalize_url("https://habr.com/ru/articles/1104958#comments"),
+            "https://habr.com/ru/articles/1104958/comments/"
+        )
+        self.assertEqual(
+            self.parser.normalize_url("https://habr.com/ru/news/1104866"),
+            "https://habr.com/ru/news/1104866/comments/"
+        )
+        self.assertEqual(
+            self.parser.normalize_url("https://habr.com/ru/companies/yandex/articles/500000/"),
+            "https://habr.com/ru/companies/yandex/articles/500000/comments/"
+        )
+        self.assertEqual(
+            self.parser.normalize_url("https://habr.com/ru/articles/1104958/comments/"),
+            "https://habr.com/ru/articles/1104958/comments/"
+        )
+        self.assertEqual(
+            self.parser.normalize_url("https://example.com/forum/topic/1"),
+            "https://example.com/forum/topic/1"
+        )
 
     def test_parse_html_with_fixture(self):
         results = self.parser.parse_html(self.fixture_html)
@@ -54,6 +83,25 @@ class TestForumParser(unittest.TestCase):
         self.assertEqual(fourth_post["id"], 104)
         self.assertEqual(fourth_post["name"], "senior_lead")
         self.assertIn("unittest.mock.patch", fourth_post["message"])
+
+    def test_parse_html_with_habr_fixture(self):
+        results = self.parser.parse_html(self.habr_fixture_html)
+
+        self.assertEqual(len(results), 3)
+        self.assertEqual(results[0]["id"], 30613852)
+        self.assertEqual(results[0]["name"], "eee")
+        self.assertIn("паттерн матчинг в расте сильный", results[0]["message"])
+
+        self.assertEqual(results[1]["id"], 30613864)
+        self.assertEqual(results[1]["name"], "NikTimf")
+
+        self.assertEqual(results[2]["id"], 30615010)
+        self.assertEqual(results[2]["name"], "Blacpaul57")
+
+        with DatabaseRepository(":memory:") as repo:
+            saved_count = self.parser.save_to_db(results, repo)
+            self.assertEqual(saved_count, 3)
+            self.assertEqual(repo.get_by_id(30613852)["name"], "eee")
 
     def test_parse_html_empty_and_none(self):
         self.assertEqual(self.parser.parse_html(""), [])
@@ -90,6 +138,19 @@ class TestForumParser(unittest.TestCase):
         self.assertEqual(results[0]["id"], 203)
         self.assertEqual(results[0]["name"], "valid_user")
         self.assertEqual(results[0]["message"], "Valid text")
+
+    def test_parse_html_skips_non_positive_id(self):
+        html = """
+        <div class="post" data-post-id="0">
+            <span class="author">zero_user</span>
+            <div class="post-message">Zero ID post</div>
+        </div>
+        <div class="post" data-post-id="-5">
+            <span class="author">neg_user</span>
+            <div class="post-message">Negative ID post</div>
+        </div>
+        """
+        self.assertEqual(self.parser.parse_html(html), [])
 
     def test_parse_html_extracts_id_from_element_id_attribute(self):
         html = """
@@ -151,6 +212,15 @@ class TestForumParser(unittest.TestCase):
         mock_fetch.assert_called_once_with("https://mock-forum.org/topic/42")
         self.assertEqual(len(results), 4)
         self.assertEqual(results[0]["id"], 101)
+
+    @patch.object(ForumParser, "fetch_page")
+    def test_parse_page_normalizes_habr_article_url(self, mock_fetch):
+        mock_fetch.return_value = self.habr_fixture_html
+        results = self.parser.parse_page("https://habr.com/ru/articles/1104958/")
+
+        mock_fetch.assert_called_once_with("https://habr.com/ru/articles/1104958/comments/")
+        self.assertEqual(len(results), 3)
+        self.assertEqual(results[0]["name"], "eee")
 
     def test_save_to_db_success(self):
         with DatabaseRepository(":memory:") as repo:

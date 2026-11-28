@@ -1,5 +1,6 @@
 import re
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlsplit, urlunsplit
 import requests
 from bs4 import BeautifulSoup
 
@@ -13,6 +14,10 @@ class ForumParser:
         "AppleWebKit/537.36 (KHTML, like Gecko) "
         "Chrome/124.0.0.0 Safari/537.36"
     )
+    HABR_HOSTS = {"habr.com", "www.habr.com", "m.habr.com"}
+    HABR_ARTICLE_PATH_RE = re.compile(
+        r"^/(?:(?:ru|en)/)?(?:(?:companies/[^/]+/|sandbox/)?(?:articles|news|post|posts)/\d+)/?$"
+    )
 
     def __init__(self, user_agent: Optional[str] = None):
         self.headers = {
@@ -21,12 +26,26 @@ class ForumParser:
             "Accept-Language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7",
         }
 
+    @classmethod
+    def normalize_url(cls, url: str) -> str:
+        if not isinstance(url, str) or not url.strip():
+            raise ValueError("URL должен быть непустой строкой")
+
+        cleaned = url.strip()
+        parts = urlsplit(cleaned)
+        if parts.netloc.lower() in cls.HABR_HOSTS and cls.HABR_ARTICLE_PATH_RE.match(parts.path):
+            comments_path = parts.path.rstrip("/") + "/comments/"
+            return urlunsplit((parts.scheme or "https", parts.netloc, comments_path, parts.query, ""))
+        return cleaned
+
     def fetch_page(self, url: str, timeout: int = 10) -> str:
         if not isinstance(url, str) or not url.strip():
             raise ValueError("URL должен быть непустой строкой")
 
         response = requests.get(url, headers=self.headers, timeout=timeout)
         response.raise_for_status()
+        if isinstance(getattr(response, "encoding", None), str) and response.encoding.lower() == "iso-8859-1":
+            response.encoding = response.apparent_encoding or "utf-8"
         return response.text
 
     def parse_html(self, html_content: str) -> List[Dict[str, Any]]:
@@ -59,13 +78,17 @@ class ForumParser:
             except (ValueError, TypeError):
                 continue
 
+            if comment_id <= 0:
+                continue
+
             author_elem = post.select_one(
                 ".author, .username, .user-name, .tm-user-info__username, a.tm-user-info__username"
             )
             if not author_elem:
                 continue
             username = author_elem.get_text(strip=True)
-            if not username:
+            clean_username = username[:256].strip()
+            if not clean_username:
                 continue
 
             message_elem = post.select_one(
@@ -75,13 +98,9 @@ class ForumParser:
                 continue
 
             inner_html = message_elem.decode_contents().strip()
+            inner_html = inner_html[:8096].strip()
             if not inner_html:
                 continue
-
-            if len(inner_html) > 8096:
-                inner_html = inner_html[:8096]
-
-            clean_username = username[:256]
 
             results.append({
                 "id": comment_id,
@@ -92,7 +111,8 @@ class ForumParser:
         return results
 
     def parse_page(self, url: str) -> List[Dict[str, Any]]:
-        html = self.fetch_page(url)
+        target_url = self.normalize_url(url)
+        html = self.fetch_page(target_url)
         return self.parse_html(html)
 
     def save_to_db(
