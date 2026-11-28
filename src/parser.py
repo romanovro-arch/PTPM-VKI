@@ -46,8 +46,6 @@ class ForumParser:
 
         response = requests.get(url, headers=self.headers, timeout=timeout)
         response.raise_for_status()
-        if isinstance(getattr(response, "encoding", None), str) and response.encoding.lower() == "iso-8859-1":
-            response.encoding = response.apparent_encoding or "utf-8"
         return response.text
 
     def parse_html(self, html_content: str) -> List[Dict[str, Any]]:
