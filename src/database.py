@@ -3,7 +3,6 @@ from typing import Any, Dict, List, Optional
 
 
 class DatabaseRepository:
-
     def __init__(self, db_path: str = "comments.db"):
         self.db_path = db_path
         self._connection = sqlite3.connect(self.db_path)

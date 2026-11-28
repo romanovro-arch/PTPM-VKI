@@ -130,7 +130,7 @@ PTPM-VKI/
 1. Для ссылок на статьи/новости Habr метод `ForumParser.normalize_url` автоматически приводит URL к виду `.../comments/`, так как на основной странице статьи комментарии подгружаются динамически через JS, а на странице `/comments/` отдаются сразу в HTML.
 2. В `ForumParser.parse_html` выполняется построение DOM-дерева через парсер `lxml` (с автоматическим фоллбэком на встроенный `html.parser`).
 3. Поиск контейнеров постов через CSS-селектор: `soup.select(".post, .forum-post, article.post, .tm-comment-thread__comment, article.tm-comment-thread__comment")`.
-4. Извлечение уникального положительного ID: считывание атрибута `data-post-id` или парсинг числа из `id` (например, `id="30613852"` на Хабре или `id="post-777"`).
+4. Извлечение уникального положительного ID: считывание атрибута `data-post-id` или выделение числовой части из `id` без регулярок (через `replace("_", "-").split("-")` и `.isdigit()` — подходит и для `id="30613852"` на Хабре, и для `id="post-777"`).
 5. Извлечение автора: `.select_one(".author, .username, .user-name, .tm-user-info__username, a.tm-user-info__username").get_text(strip=True)` (корректно игнорирует HTML-комментарии Vue SSR вроде `<!--[-->...<!--]-->`).
 6. Извлечение сообщения с разметкой: `.select_one(".post-message, .message, .message-text, .post-text, .tm-comment__body-content, .article-formatted-body").decode_contents().strip()` — метод `decode_contents()` сохраняет внутренние HTML-теги (`<p>`, `<strong>`, `<code>`, `<em>`), в отличие от `get_text()`, который бы их удалил.
 
@@ -172,3 +172,6 @@ self._connection.execute("INSERT INTO comments (id, name, message) VALUES (?, ?,
 
 * **Преподаватель:** «Что возвращает `save_to_db`?»
   * **Ответ:** «Количество успешно сохраненных в базу данных записей (целое число), при этом метод валидирует типы аргументов и поддерживает флаг игнорирования дубликатов».
+
+* **Преподаватель:** «Зачем нужен `cursor = self._connection.cursor()` в `SELECT`-методах, если в `add`/`update` вызывается `self._connection.execute(...)`?»
+  * **Ответ:** «По стандарту Python DB-API 2.0 (PEP 249) `Connection` отвечает за канал и транзакции, а `Cursor` — за выполнение конкретного запроса и чтение строк (`fetchone()`, `fetchall()`). В `sqlite3` метод `connection.execute()` просто скрыто создаёт временный курсор внутри себя, но для `SELECT`-выборок явное создание `cursor()` остаётся стандартной практикой DB-API».

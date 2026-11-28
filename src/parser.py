@@ -1,23 +1,19 @@
-import re
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlsplit, urlunsplit
-import requests
 from bs4 import BeautifulSoup
+import requests
 
 from src.database import DatabaseRepository
 
 
 class ForumParser:
-
     DEFAULT_USER_AGENT = (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
         "AppleWebKit/537.36 (KHTML, like Gecko) "
         "Chrome/124.0.0.0 Safari/537.36"
     )
     HABR_HOSTS = {"habr.com", "www.habr.com", "m.habr.com"}
-    HABR_ARTICLE_PATH_RE = re.compile(
-        r"^/(?:(?:ru|en)/)?(?:(?:companies/[^/]+/|sandbox/)?(?:articles|news|post|posts)/\d+)/?$"
-    )
+    HABR_SECTIONS = {"articles", "news", "post", "posts"}
 
     def __init__(self, user_agent: Optional[str] = None):
         self.headers = {
@@ -33,8 +29,14 @@ class ForumParser:
 
         cleaned = url.strip()
         parts = urlsplit(cleaned)
-        if parts.netloc.lower() in cls.HABR_HOSTS and cls.HABR_ARTICLE_PATH_RE.match(parts.path):
-            comments_path = parts.path.rstrip("/") + "/comments/"
+        path_parts = [p for p in parts.path.split("/") if p]
+        if (
+            parts.netloc.lower() in cls.HABR_HOSTS
+            and len(path_parts) >= 2
+            and path_parts[-2] in cls.HABR_SECTIONS
+            and path_parts[-1].isdigit()
+        ):
+            comments_path = "/" + "/".join(path_parts) + "/comments/"
             return urlunsplit((parts.scheme or "https", parts.netloc, comments_path, parts.query, ""))
         return cleaned
 
@@ -66,9 +68,10 @@ class ForumParser:
             post_id_val = post.get("data-post-id")
             if not post_id_val:
                 raw_id = post.get("id", "")
-                match = re.search(r"\d+", raw_id)
-                if match:
-                    post_id_val = match.group(0)
+                for part in raw_id.replace("_", "-").split("-"):
+                    if part.isdigit():
+                        post_id_val = part
+                        break
 
             if not post_id_val:
                 continue
