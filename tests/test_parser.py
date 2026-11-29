@@ -5,7 +5,6 @@ from pathlib import Path
 import unittest
 import requests
 
-
 class TestForumParser(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
