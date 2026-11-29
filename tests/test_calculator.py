@@ -1,10 +1,8 @@
-import os
-import unittest
-from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
-
 from pages.calculator_page import CalculatorPage
-
+from selenium import webdriver
+import unittest
+import os
 
 class TestSimpleCalculator(unittest.TestCase):
     def setUp(self):
